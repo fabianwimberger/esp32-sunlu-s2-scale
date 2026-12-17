@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.0.2] - 2026-12-17
+
+This patch rebuilds the firmware with ESPHome 2026.12.1. Saved calibration and spool tare survive a normal OTA update; no recalibration is required.
+
+### Dependencies
+
+- Build the ESP32-C3 firmware with ESPHome 2026.12.1 instead of 2026.9.1.
+
+### Documentation & Links
+
+- [Build and calibration guide](https://github.com/fabianwimberger/esp32-sunlu-s2-scale/blob/v1.0.2/docs/build.md)
+- [Filtering and configuration](https://github.com/fabianwimberger/esp32-sunlu-s2-scale/blob/v1.0.2/README.md)
+- [ESP32-C3 OTA firmware](https://github.com/fabianwimberger/esp32-sunlu-s2-scale/releases/download/v1.0.2/firmware.ota.bin), built with ESPHome 2026.12.1. Use this image for OTA updates to retain saved settings.
+- Built from [`firmware/scale.yaml`](https://github.com/fabianwimberger/esp32-sunlu-s2-scale/blob/v1.0.2/firmware/scale.yaml) with [ESPHome](https://github.com/esphome/esphome) 2026.12.1 (GPLv3).
+
 ## [v1.0.1] - 2026-10-03
 
 This patch suppresses brief filament-pull spikes in weight estimates while preserving saved calibration and spool tare.
