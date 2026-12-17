@@ -20,7 +20,7 @@ Steps to reproduce the behavior:
 A clear and concise description of what you expected to happen.
 
 **Environment (please complete the following information):**
- - ESPHome version: [e.g. 2026.9.1]
+ - ESPHome version: [e.g. 2026.12.1]
  - Version/Commit: [e.g. v1.2.3 or main@abc1234]
  - Hardware: [ESP32-C3 board, HX711 board, load cell]
  - Printed parts changed from the provided STL files, if any
