@@ -1,8 +1,8 @@
 # Build Guide
 
-Parts, wiring, printing, assembly and calibration. The reasoning behind the dimensions is in the [Design Notes](design.md).
+[README](../README.md) · **Build guide** · [Design notes](design.md)
 
-![Exploded assembly](exploded.png)
+Parts, printing, wiring, assembly, flashing and calibration.
 
 ## 1. Parts
 
@@ -17,6 +17,8 @@ Parts, wiring, printing, assembly and calibration. The reasoning behind the dime
 | 4 | Rubber pads | 12 mm diameter, 2 mm thick, adhesive |
 | 1 | USB-C cable and 5 V supply | |
 | 1 | Known mass, about 1 kg | For calibration |
+
+![Exploded view: the top lifted off the base, showing the load cell, screws and board pockets](exploded.png)
 
 Check the cell before printing: 12.7 mm tall, through-holes, 15 mm hole spacing, and the potting over the strain gauges no more than 1 mm proud. Boards sold under the same name vary in size; compare yours with `esp32_pcb` and `hx711_pcb` in [`cad/scale.scad`](../cad/scale.scad). The 55 mm TAL220B and three-wire bathroom-scale sensors do not fit.
 
@@ -35,7 +37,17 @@ After printing, check that an M3 nut drops to the bottom of both hex wells in th
 
 ## 3. Wire
 
+> [!WARNING]
+> Power a single-supply HX711 board from **3V3, never 5 V**: at 5 V its data line drives 5 V into the ESP32. A board with separate VCC and VDD pins takes 5 V on VCC and 3V3 on VDD.
+
 Solder the wires to the top of each board and trim anything that pokes through underneath.
+
+```mermaid
+flowchart LR
+  C[Load cell] ---|"E+ E− A+ A−"| X[HX711]
+  X ---|"3V3, GND<br/>DT → GPIO4<br/>SCK ← GPIO3"| E[ESP32-C3]
+  classDef default fill:#868d8614,stroke:#868d86
+```
 
 | From | To |
 |---|---|
@@ -48,7 +60,7 @@ Solder the wires to the top of each board and trim anything that pokes through u
 | Cell green | HX711 A+ |
 | Cell white | HX711 A− |
 
-Power a single-supply HX711 board from **3V3, never 5 V**: at 5 V its data line drives 5 V into the ESP32. A board with separate VCC and VDD pins takes 5 V on VCC and 3V3 on VDD. Cell wire colors vary; confirm them against your cell's drawing.
+Cell wire colors vary; confirm them against your cell's drawing.
 
 The ESP32 cap is notched for wires on the second to fifth pin from the USB edge (GND, 3V3, GPIO4, GPIO3 on the measured board). Change `esp32_wire_zone` if yours differ.
 
@@ -67,7 +79,10 @@ Tighten moderately: the cell is aluminium and the seats are printed. Retighten a
 
 The top must float. Check the 3.5 mm gap between top and base all round, with the dryer and the heaviest spool on it, and never fill it with foam or tape. If the top touches the base, a wire or a board, the reading is wrong.
 
-There are no overload stops. Do not lean on the top, and lift the scale by its base. Keep the total load below 4 kg.
+> [!WARNING]
+> There are no overload stops. Do not lean on the top, and lift the scale by its base. Keep the total load below 4 kg.
+
+![Render of the assembled scale: a flat top plate floating above a wider base](assembled.jpg)
 
 ## 5. Flash
 
