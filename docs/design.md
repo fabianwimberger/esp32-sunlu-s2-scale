@@ -1,5 +1,7 @@
 # Design Notes
 
+[README](../README.md) · [Build guide](build.md) · **Design notes**
+
 Why the parts look the way they do, and what the design does not cover. Z positions are measured from the base floor and exclude the 2 mm pads.
 
 ## Load path
