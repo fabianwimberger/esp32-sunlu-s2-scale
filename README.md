@@ -1,29 +1,45 @@
-# ESP32 Filament Scale
+# ESP32 SUNLU S2 Filament Scale
 
 [![CI](https://github.com/fabianwimberger/esp32-sunlu-s2-scale/actions/workflows/ci.yml/badge.svg)](https://github.com/fabianwimberger/esp32-sunlu-s2-scale/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-![Assembled scale](docs/assembled.jpg)
+Printed scale for the SUNLU S2 filament dryer that reports the filament left to Home Assistant through ESPHome, using an ESP32-C3 and an HX711.
 
-Printed weighing plinth for a SUNLU S2 filament dryer. An ESP32-C3 and an HX711 report the filament left on the spool to Home Assistant through ESPHome.
+**[Build guide](docs/build.md)** · [Design notes](docs/design.md) · [Releases](https://github.com/fabianwimberger/esp32-sunlu-s2-scale/releases)
+
+<img src="docs/assembly.gif" width="100%" alt="Render of the scale: the printed parts, load cell, boards and M3 hardware move together from an exploded view, then the assembled scale turns">
+
+> [!WARNING]
+> Power the HX711 from **3V3, never 5 V**: at 5 V its data line drives 5 V into the ESP32. There are no overload stops: do not lean on the top, and keep the total load below 4 kg.
 
 ## Background
 
-A filament dryer hides the spool, so the only way to know whether a roll will last for the next print is to open the lid and guess. Weighing the whole dryer answers that without touching it: capture the weight once with a fresh spool inside, and everything that disappears afterwards is filament.
+A filament dryer hides the spool, so the only way to know whether a roll will last for the next print is to open the lid and guess. Weighing the whole dryer answers that without opening it: capture the weight once with a fresh spool inside, and everything that disappears afterwards is filament.
 
-The scale is a 180 × 80 mm floating top on a 180 × 100 mm base, 34 mm tall, built around a cheap 5 kg bar load cell. It carries the S2's feet inside a low rim; the dryer's body overhangs it.
+The scale is a 180 × 80 mm floating top on a 180 × 100 mm base, 34 mm tall, built around one 5 kg bar load cell. It carries the S2's feet inside a low rim; the dryer's body overhangs it.
 
 ## Features
 
-- **Filament remaining in grams and percent** — counts down from the mass of the spool you loaded
-- **Calibration from Home Assistant** — three buttons: empty platform, known mass, dryer with full spool; no reflashing
-- **Persistent calibration** — zero, gain and spool capture survive reboots and OTA updates; there is no startup tare
-- **Stability gate** — a five-second window rejects captures while the reading moves and drops missing, stale or saturated samples
+- **Filament remaining** — in grams and percent, counted down from the spool you loaded
+- **Calibration from Home Assistant** — three buttons, no reflashing
+- **Saved calibration** — zero, gain and spool capture survive reboots and OTA updates; there is no startup tare
+- **Stability gate** — captures are rejected while the reading moves over a five-second window
 - **Four printed parts, M3 only** — base, top and two click-in board caps; four M3 × 20 screws clamp the cell
 - **Parametric CAD** — one OpenSCAD file with assertions for every screw length and clearance
 - **Diagnostics** — raw counts, noise range, saved calibration, chip temperature and Wi-Fi signal
 
 ## Quick Start
+
+Requirements:
+
+- a SUNLU S2 dryer and Home Assistant
+- ESP32-C3 "super mini", one 5 kg bar load cell, one HX711 board, M3 hardware: see the [parts list](docs/build.md#1-parts)
+- a 3D printer; PETG
+- Python on the computer that flashes the board
+
+1. Print the files in [`printable/`](printable/).
+2. [Wire](docs/build.md#3-wire) and [assemble](docs/build.md#4-assemble) the scale.
+3. Flash over USB:
 
 ```bash
 git clone https://github.com/fabianwimberger/esp32-sunlu-s2-scale.git
@@ -32,44 +48,56 @@ cd esp32-sunlu-s2-scale
 python -m venv .venv
 .venv/bin/pip install esphome
 
-.venv/bin/esphome run firmware/scale.yaml   # first flash over USB
+.venv/bin/esphome run firmware/scale.yaml
 ```
 
-Join the **Filament Scale Setup** access point to enter your Wi-Fi, then add the discovered device in Home Assistant. Later updates go over the air:
+4. Join the **Filament Scale Setup** access point, enter your Wi-Fi, then add the discovered device in Home Assistant.
+5. [Calibrate](#calibration).
+
+Later updates go over the air:
 
 ```bash
 .venv/bin/esphome run firmware/scale.yaml --device filament-scale.local
 ```
 
-Print the four files in [`printable/`](printable/) and follow the [Build Guide](docs/build.md) for parts, wiring, assembly and calibration. The [Design Notes](docs/design.md) cover load path, clearances and limits.
-
-To change the CAD:
-
-```bash
-make meshes   # export printable/*.stl from cad/scale.scad
-make images   # re-render docs/ (OpenSCAD and Blender)
-make check    # host tests, mesh checks, ESPHome config validation
-```
-
 ## How It Works
 
+```mermaid
+flowchart LR
+  D([Dryer<br/>and spool]):::ext --> C[Load cell<br/>5 kg bar]
+  C --> X[HX711<br/>amplifier]
+  X --> E[ESP32-C3<br/>median filter]
+  E -->|ESPHome API| H([Home Assistant<br/>filament left]):::out
+  classDef default fill:#868d8614,stroke:#868d86
+  classDef ext stroke:#868d86,stroke-dasharray:4 3
+  classDef out fill:#3f8fd666,stroke:#3f8fd6
 ```
-dryer + spool ──► floating top ──► 5 kg bar cell ──► HX711 ──► ESP32-C3 ──► Home Assistant
-                  (touches nothing    (fixed end        5 samples/s  5 s window    ESPHome API
-                   but the cell)       on the base)
 
-filament remaining = gross mass − (dryer + empty spool)
-```
+- The cell is a cantilever, clamped to the base at its cable end and to the top at the other. Nothing else connects the two, so every gram on the top passes through the cell.
+- `filament remaining = gross mass − (dryer + empty spool)`
+- The weight is the median of the last 25 samples (one every 200 ms), so a short pull on the filament does not show. It is published every 5 seconds; real changes appear within about 8 seconds.
+- The design target is ±10 g. Cable tension, filament pull during a print, heat and plastic creep all shift the reading, so treat it as a trend while printing.
 
-The cell is a cantilever: its cable end is clamped to a pedestal in the base, its free end to the top. Nothing else connects the two, so every gram on the top passes through the cell.
+## Calibration
 
-Calibration stores three values. **1 Capture empty platform** saves the zero, **2 Capture calibration mass** the counts per gram, and **3 Capture dryer with full spool** subtracts **Full filament mass** from the reading and saves the rest as dryer plus empty spool. Repeat step 3 for every new spool, because empty spools differ in weight.
+Warm up for ten minutes with the cables in their final routing, and wait ten seconds after each load change. Each button answers in **Setup message**.
 
-Weight estimates use the median of the latest 25 samples to suppress brief filament pulls. Sustained load changes reach the estimate after about 2.6 seconds at the normal sample rate, then publish on the next five-second update. Zero and reference-mass captures still use the unfiltered average, and noise and stability diagnostics retain every sample. Updating this filter requires no recalibration and preserves the saved calibration and spool tare through a normal OTA update.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/home-assistant-dark.webp">
+  <img src="docs/home-assistant-light.webp" width="70%" alt="Home Assistant device page of the scale: 640 g of filament left, 64 %, the three capture buttons and the diagnostic values">
+</picture>
 
-The design target is ±10 g. Cable tension, filament pull during a print, heat and plastic creep all shift the reading, so treat it as a trend while printing.
+<sub>The firmware running on a simulated load.</sub>
+
+1. Clear the top and press **1 Capture empty platform**. This saves the zero.
+2. Set **Calibration mass**, put the reference object on the center of the top and press **2 Capture calibration mass**. This saves the counts per gram.
+3. Put the dryer on with a full spool, set **Full filament mass** and press **3 Capture dryer with full spool**. This saves the weight of the dryer and empty spool.
+
+Repeat step 3 for every new spool, because empty spools differ in weight. The [build guide](docs/build.md#6-calibrate) has the full procedure and the [accuracy checks](docs/build.md#7-verify).
 
 ## Configuration
+
+### Firmware
 
 Substitutions at the top of `firmware/scale.yaml`:
 
@@ -82,13 +110,15 @@ Substitutions at the top of `firmware/scale.yaml`:
 
 The config ships without API encryption or an OTA password; add both before using it on a shared network.
 
-Settings in Home Assistant:
+### Home Assistant
 
 | Entity | Default | Description |
 |---|---|---|
 | Full filament mass | 1000 g | Filament on the spool when step 3 is pressed |
 | Calibration mass | 1000 g | Mass of the reference object used in step 2 |
 | Calibration noise limit | 1000 counts | Largest raw range over five seconds that steps 1 and 2 accept |
+
+### CAD
 
 Parameters at the top of `cad/scale.scad` adapt the print to other hardware:
 
@@ -100,8 +130,26 @@ Parameters at the top of `cad/scale.scad` adapt the print to other hardware:
 | `esp32_pcb`, `hx711_pcb` | measured | Board sizes the pockets are cut for |
 | `esp32_wire_zone` | `[3.6,14.4]` | Where the ESP32 cap is notched for wires, from the USB edge |
 
+To change the CAD:
+
+```bash
+make meshes   # export printable/*.stl from cad/scale.scad
+make images   # re-render the pictures in docs/ (OpenSCAD, Blender, jpegtran)
+make check    # host tests, mesh checks, ESPHome config validation
+```
+
+Independent project, not affiliated with SUNLU.
+
 ## License
 
-MIT — see [LICENSE](LICENSE) — for this repository's firmware configuration, CAD, printable parts and documentation.
+[MIT](LICENSE) for this repository's firmware configuration, CAD, printable parts and documentation.
 
-Compiled firmware is a combined work: `firmware/scale.yaml` links the ESPHome C++ runtime, which ESPHome publishes under GPLv3 (its Python tooling is MIT), on top of ESP-IDF (Apache-2.0). Firmware binaries are therefore conveyed under GPLv3. The verbatim ESPHome license text is in [firmware/ESPHome-LICENSE.txt](firmware/ESPHome-LICENSE.txt) (ESPHome 2026.12.1) and is attached to firmware releases alongside `firmware.ota.bin`; the corresponding source is this repository at the release tag plus ESPHome itself.
+Compiled firmware is a combined work: `firmware/scale.yaml` links the ESPHome C++ runtime, which ESPHome publishes under GPLv3, on top of ESP-IDF. Firmware binaries are therefore conveyed under GPLv3. The verbatim ESPHome license text is in [firmware/ESPHome-LICENSE.txt](firmware/ESPHome-LICENSE.txt) (ESPHome 2026.12.1) and is attached to firmware releases alongside `firmware.ota.bin`; the corresponding source is this repository at the release tag plus ESPHome itself.
+
+### Third-Party Licenses
+
+| Component | License |
+|---|---|
+| [ESPHome](https://github.com/esphome/esphome) C++ runtime | GPLv3 |
+| ESPHome Python tooling | MIT |
+| [ESP-IDF](https://github.com/espressif/esp-idf) | Apache-2.0 |
